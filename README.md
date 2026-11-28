@@ -56,3 +56,8 @@ powershell -ExecutionPolicy Bypass -File tools\publish.ps1
 
 - `publish\HddLib\` … アプリ本体（.NET 8 デスクトップ ランタイムが必要）
 - `publish\hddscan\` … 他PC用。`hddscan.exe` 1つ（約36MB、.NET 不要）と README.txt、このPCの除外・拡張子の設定
+
+
+## ライセンス
+
+MIT License（[LICENSE](LICENSE)）
