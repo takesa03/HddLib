@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>hddscan</AssemblyName>
+    <RootNamespace>HddLib.Scan</RootNamespace>
+    <ApplicationIcon>..\HddLib.App\AppIcon.ico</ApplicationIcon>
+    <!-- 他PCへコピーするだけで動くよう、発行時は自己完結・単一ファイル（tools\publish.ps1） -->
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\HddLib.Core\HddLib.Core.csproj" />
+    <ProjectReference Include="..\HddLib.Data\HddLib.Data.csproj" />
+  </ItemGroup>
+
+</Project>

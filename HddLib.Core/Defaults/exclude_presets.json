@@ -1,0 +1,102 @@
+{
+  "skipHiddenFiles": false,
+  "presets": [
+    {
+      "name": "Windows システム",
+      "enabled": true,
+      "rules": [
+        "\\Windows\\",
+        "\\Program Files*\\",
+        "\\ProgramData\\",
+        "\\$Recycle.Bin\\",
+        "\\System Volume Information\\",
+        "\\$WinREAgent\\",
+        "\\$SysReset\\",
+        "\\$Windows.~BT\\",
+        "\\$Windows.~WS\\",
+        "\\Recovery\\",
+        "\\PerfLogs\\",
+        "\\MSOCache\\",
+        "\\Config.Msi\\",
+        "\\OneDriveTemp\\",
+        "\\pagefile.sys",
+        "\\hiberfil.sys",
+        "\\swapfile.sys",
+        "\\DumpStack.log*"
+      ]
+    },
+    {
+      "name": "ユーザーのアプリ領域",
+      "enabled": true,
+      "rules": [
+        "\\Users\\*\\AppData\\",
+        "\\Users\\Default\\",
+        "\\Users\\Default User\\",
+        "\\Users\\All Users\\",
+        "\\Users\\Public\\Libraries\\",
+        "NTUSER.DAT*",
+        "ntuser.ini"
+      ]
+    },
+    {
+      "name": "OS の付帯ファイル",
+      "enabled": true,
+      "rules": [
+        "Thumbs.db",
+        "desktop.ini",
+        ".DS_Store",
+        "~$*",
+        "*.tmp"
+      ]
+    },
+    {
+      "name": "開発用の生成物",
+      "enabled": true,
+      "rules": [
+        ".git\\",
+        ".svn\\",
+        ".vs\\",
+        "node_modules\\",
+        "__pycache__\\",
+        ".venv\\",
+        "bin\\",
+        "obj\\",
+        "packages\\"
+      ]
+    },
+    {
+      "name": "クラウド同期の管理領域",
+      "enabled": true,
+      "rules": [
+        ".dropbox.cache\\",
+        ".sync\\",
+        ".tmp.drivedownload\\",
+        ".tmp.driveupload\\"
+      ]
+    },
+    {
+      "name": "NAS の管理領域",
+      "enabled": true,
+      "rules": [
+        "@Recycle\\",
+        "#recycle\\",
+        "@eaDir\\",
+        ".AppleDouble\\",
+        "trashbox\\",
+        "@tmp\\"
+      ]
+    },
+    {
+      "name": "ゲーム・アプリのライブラリ",
+      "enabled": true,
+      "rules": [
+        "SteamLibrary\\",
+        "\\Program Files (x86)\\Steam\\",
+        "Epic Games\\",
+        "XboxGames\\",
+        "WindowsApps\\",
+        "WpSystem\\"
+      ]
+    }
+  ]
+}

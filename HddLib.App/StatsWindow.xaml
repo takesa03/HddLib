@@ -1,0 +1,66 @@
+<Window x:Class="HddLib.App.StatsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="統計" Width="1100" Height="760" MinWidth="700" MinHeight="460"
+        WindowStartupLocation="CenterOwner" FontSize="13" FontFamily="Segoe UI, Yu Gothic UI"
+        Background="{StaticResource BackgroundBrush}" Foreground="{StaticResource TextPrimaryBrush}">
+    <Window.Resources>
+        <Style x:Key="RightCell" TargetType="TextBlock"><Setter Property="HorizontalAlignment" Value="Right"/></Style>
+        <!-- 割合の棒 -->
+        <DataTemplate x:Key="Bar">
+            <Grid Height="12" Margin="2,0">
+                <Border Background="{StaticResource ControlBrush}"/>
+                <Border Background="{StaticResource AccentBrush}" HorizontalAlignment="Left" Width="{Binding BarWidth}"/>
+            </Grid>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Grid Margin="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto" MaxHeight="260"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="12"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <TextBlock Grid.ColumnSpan="3" Text="ボリューム別" FontWeight="SemiBold" Margin="0,0,0,4"/>
+        <DataGrid x:Name="VolumesGrid" Grid.Row="1" Grid.ColumnSpan="3">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="ボリューム" Binding="{Binding Name}" Width="200"/>
+                <DataGridTextColumn Header="ホスト" Binding="{Binding Host}" Width="130"/>
+                <DataGridTextColumn Header="管理対象" Binding="{Binding CatalogSize, Converter={StaticResource Size}}" SortMemberPath="CatalogSize" Width="90" ElementStyle="{StaticResource RightCell}"/>
+                <DataGridTextColumn Header="件数" Binding="{Binding FileCount, StringFormat=N0}" Width="80" ElementStyle="{StaticResource RightCell}"/>
+                <DataGridTextColumn Header="容量" Binding="{Binding Capacity, Converter={StaticResource Size}}" Width="90" ElementStyle="{StaticResource RightCell}"/>
+                <DataGridTextColumn Header="使用率" Binding="{Binding UsedText}" Width="60" ElementStyle="{StaticResource RightCell}"/>
+                <DataGridTemplateColumn Header="使用率" Width="*" CellTemplate="{StaticResource Bar}"/>
+                <DataGridTextColumn Header="最終調査日" Binding="{Binding LastScannedAt, Converter={StaticResource UtcToLocal}}" Width="130"/>
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <TextBlock Grid.Row="2" Text="種類別（拡張子）" FontWeight="SemiBold" Margin="0,12,0,4"/>
+        <DataGrid x:Name="ExtGrid" Grid.Row="3">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="種類" Binding="{Binding Category}" Width="130"/>
+                <DataGridTextColumn Header="拡張子" Binding="{Binding Ext}" Width="70"/>
+                <DataGridTextColumn Header="容量" Binding="{Binding Size, Converter={StaticResource Size}}" SortMemberPath="Size" Width="90" ElementStyle="{StaticResource RightCell}"/>
+                <DataGridTextColumn Header="件数" Binding="{Binding Count, StringFormat=N0}" Width="80" ElementStyle="{StaticResource RightCell}"/>
+                <DataGridTemplateColumn Header="割合" Width="*" CellTemplate="{StaticResource Bar}"/>
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <TextBlock Grid.Row="2" Grid.Column="2" Text="大きいフォルダ（2階層目まで）" FontWeight="SemiBold" Margin="0,12,0,4"/>
+        <DataGrid x:Name="FoldersGrid" Grid.Row="3" Grid.Column="2">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="容量" Binding="{Binding TotalSize, Converter={StaticResource Size}}" SortMemberPath="TotalSize" Width="80" ElementStyle="{StaticResource RightCell}"/>
+                <DataGridTextColumn Header="ボリューム" Binding="{Binding VolumeName}" Width="130"/>
+                <DataGridTextColumn Header="フォルダ" Binding="{Binding RelPath}" Width="*"/>
+                <DataGridTextColumn Header="件数" Binding="{Binding FileCount, StringFormat=N0}" Width="70" ElementStyle="{StaticResource RightCell}"/>
+            </DataGrid.Columns>
+        </DataGrid>
+    </Grid>
+</Window>

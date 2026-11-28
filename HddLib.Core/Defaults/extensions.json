@@ -1,0 +1,12 @@
+{
+  "categories": [
+    { "name": "写真・画像",       "enabled": true, "extensions": [ "jpg", "tif", "cr2", "pspimage" ], "candidates": [ "jpeg", "png", "tiff", "cr3", "nef", "arw", "dng", "heic", "bmp", "gif", "psd" ] },
+    { "name": "天体撮影",         "enabled": true, "extensions": [ "fits", "ser" ],                    "candidates": [ "fit", "fts", "xisf" ] },
+    { "name": "動画",             "enabled": true, "extensions": [ "mp4", "mpg", "avi" ],              "candidates": [ "mov", "mts", "m2ts", "mkv", "wmv", "mpeg" ] },
+    { "name": "音声",             "enabled": true, "extensions": [ "m4a" ],                            "candidates": [ "wav", "mp3", "flac", "aac", "wma" ] },
+    { "name": "文書",             "enabled": true, "extensions": [ "txt", "md", "pdf" ],               "candidates": [ "docx", "xlsx", "pptx", "doc", "xls", "ppt", "csv" ] },
+    { "name": "3D モデル",        "enabled": true, "extensions": [ "stl" ],                            "candidates": [ "3mf", "obj", "step", "stp", "f3d" ] },
+    { "name": "動画編集プロジェクト", "enabled": true, "extensions": [ "aup", "vsp" ],                 "candidates": [ "exo" ] },
+    { "name": "仮想ディスク",     "enabled": true, "extensions": [ "vhd", "vhdx" ],                    "candidates": [ "vmdk", "iso" ] }
+  ]
+}

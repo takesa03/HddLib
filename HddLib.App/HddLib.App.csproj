@@ -1,0 +1,57 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>HddLib</AssemblyName>
+    <RootNamespace>HddLib.App</RootNamespace>
+    <ApplicationIcon>AppIcon.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="AppIcon.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\HddLib.Core\HddLib.Core.csproj" />
+    <ProjectReference Include="..\HddLib.Data\HddLib.Data.csproj" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="8.0.1" />
+  </ItemGroup>
+
+  <!-- ビルドのたびにリビジョン(4桁目)を1つ増やす（AstroPhotoChecker・TimelapseChecker と同じ）。Major.Minor.Build はここを直接編集する。 -->
+  <PropertyGroup>
+    <VersionMajorMinorBuild>0.1.0</VersionMajorMinorBuild>
+    <RevisionFile>$(MSBuildProjectDirectory)\revision.txt</RevisionFile>
+  </PropertyGroup>
+
+  <Target Name="IncrementRevision" BeforeTargets="BeforeBuild" Condition="!$(MSBuildProjectName.EndsWith('_wpftmp'))">
+    <ReadLinesFromFile File="$(RevisionFile)" Condition="Exists('$(RevisionFile)')">
+      <Output TaskParameter="Lines" ItemName="RevisionLines" />
+    </ReadLinesFromFile>
+    <PropertyGroup>
+      <CurrentRevision Condition="'@(RevisionLines)' != ''">@(RevisionLines)</CurrentRevision>
+      <CurrentRevision Condition="'$(CurrentRevision)' == ''">0</CurrentRevision>
+      <NewRevision>$([MSBuild]::Add($(CurrentRevision), 1))</NewRevision>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(RevisionFile)" Lines="$(NewRevision)" Overwrite="true" />
+    <PropertyGroup>
+      <AssemblyVersion>$(VersionMajorMinorBuild).$(NewRevision)</AssemblyVersion>
+      <FileVersion>$(VersionMajorMinorBuild).$(NewRevision)</FileVersion>
+      <InformationalVersion>$(VersionMajorMinorBuild).$(NewRevision)</InformationalVersion>
+    </PropertyGroup>
+  </Target>
+
+  <!-- アイコンだけを差し替えたとき、exe（apphost）に古いアイコンが残るのを防ぐ。
+       アイコンが apphost より新しければ apphost を消して作り直させる。 -->
+  <Target Name="RefreshAppHostOnIconChange" BeforeTargets="_CreateAppHost"
+          Inputs="$(ApplicationIcon)" Outputs="$(AppHostIntermediatePath)">
+    <Delete Files="$(AppHostIntermediatePath)" />
+  </Target>
+
+</Project>

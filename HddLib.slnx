@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="HddLib.App/HddLib.App.csproj" />
+  <Project Path="HddLib.Core/HddLib.Core.csproj" />
+  <Project Path="HddLib.Data/HddLib.Data.csproj" />
+  <Project Path="HddLib.Scan/HddLib.Scan.csproj" />
+  <Project Path="HddLib.Tests/HddLib.Tests.csproj" />
+</Solution>
