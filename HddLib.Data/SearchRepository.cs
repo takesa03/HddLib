@@ -65,9 +65,7 @@ public sealed class SearchRepository
     /// <summary>条件に合うファイルを探す。名前・範囲・種類・サイズ・日付で絞り込む（条件が無いものは無視）。</summary>
     public IReadOnlyList<FileHit> Find(FileQuery q)
     {
-        var terms = (q.Text ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-        var longTerms = terms.Where(t => t.Length >= 3).ToList();
-        var shortTerms = terms.Where(t => t.Length < 3).ToList();
+        var groups = ParseQuery(q.Text);
 
         var sql = new StringBuilder("""
             SELECT f.id, v.id, v.display_name, v.media_kind, v.last_mount, v.location_note,
@@ -79,17 +77,28 @@ public sealed class SearchRepository
         var args = new List<(string, object?)>();
         var where = new List<string> { "1 = 1" };
 
-        if (longTerms.Count > 0)
+        // 語のまとまり（AND）を OR でつなぐ: (a AND b) OR (c)
+        var orParts = new List<string>();
+        int n = 0;
+        foreach (var group in groups)
         {
-            var match = string.Join(" AND ", longTerms.Select(t => "\"" + t.Replace("\"", "\"\"") + "\""));
-            where.Add("f.id IN (SELECT rowid FROM files_fts WHERE files_fts MATCH $match)");
-            args.Add(("$match", match));
+            var andParts = new List<string>();
+            var longTerms = group.Where(t => t.Length >= 3).ToList();
+            if (longTerms.Count > 0)
+            {
+                var name = $"$m{n++}";
+                andParts.Add($"f.id IN (SELECT rowid FROM files_fts WHERE files_fts MATCH {name})");
+                args.Add((name, string.Join(" AND ", longTerms.Select(t => "\"" + t.Replace("\"", "\"\"") + "\""))));
+            }
+            foreach (var t in group.Where(t => t.Length < 3))
+            {
+                var name = $"$s{n++}";
+                andParts.Add($"f.name LIKE {name} ESCAPE '^'");
+                args.Add((name, "%" + EscapeLike(t) + "%"));
+            }
+            orParts.Add("(" + string.Join(" AND ", andParts) + ")");
         }
-        for (int i = 0; i < shortTerms.Count; i++)
-        {
-            where.Add($"f.name LIKE $s{i} ESCAPE '^'");
-            args.Add(($"$s{i}", "%" + EscapeLike(shortTerms[i]) + "%"));
-        }
+        if (orParts.Count > 0) where.Add("(" + string.Join(" OR ", orParts) + ")");
         if (q.VolumeId != null)
         {
             where.Add("v.id = $vol");
@@ -126,6 +135,30 @@ public sealed class SearchRepository
         var list = new List<FileHit>();
         while (r.Read()) list.Add(ReadHit(r));
         return list;
+    }
+
+    /// <summary>
+    /// 検索語を「AND でつなぐ語のまとまり」の OR に分ける。
+    /// 空白区切りは AND（「and」「&amp;」と書いてもよい）、「or」「|」で区切ると OR。大文字小文字は問わない。
+    /// 例: 「M42 fits or M31 jpg」→ (M42 AND fits) OR (M31 AND jpg)
+    /// </summary>
+    public static List<List<string>> ParseQuery(string? text)
+    {
+        var groups = new List<List<string>> { new() };
+        var tokens = (text ?? "").Replace("|", " | ").Replace("｜", " | ").Replace("　", " ")
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        foreach (var t in tokens)
+        {
+            if (t == "|" || t.Equals("or", StringComparison.OrdinalIgnoreCase))
+            {
+                if (groups[^1].Count > 0) groups.Add(new List<string>());
+            }
+            else if (t == "&" || t.Equals("and", StringComparison.OrdinalIgnoreCase))
+                continue;
+            else
+                groups[^1].Add(t);
+        }
+        return groups.Where(g => g.Count > 0).ToList();
     }
 
     /// <summary>同じ名前・同じサイズのファイル（中身が同じ可能性が高い。ハッシュでの確認は Phase 4）。</summary>

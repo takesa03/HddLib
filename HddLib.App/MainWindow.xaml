@@ -18,15 +18,6 @@
             <Setter Property="VerticalAlignment" Value="Center"/>
             <Setter Property="Margin" Value="10,0,0,0"/>
         </Style>
-        <!-- メニュー: 上の段は明るい文字、開いた中（標準の明るい背景）は暗い文字 -->
-        <Style x:Key="MenuBarItem" TargetType="MenuItem">
-            <Setter Property="Foreground" Value="Black"/>
-            <Style.Triggers>
-                <Trigger Property="Role" Value="TopLevelHeader">
-                    <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
-                </Trigger>
-            </Style.Triggers>
-        </Style>
     </Window.Resources>
 
     <Grid>
@@ -39,9 +30,6 @@
 
         <!-- メニュー -->
         <Menu Grid.Row="0" Background="{StaticResource BackgroundBrush}" Padding="4,2">
-            <Menu.Resources>
-                <Style TargetType="MenuItem" BasedOn="{StaticResource MenuBarItem}"/>
-            </Menu.Resources>
             <MenuItem Header="ファイル(_F)">
                 <MenuItem Header="他の PC のカタログを取り込む…（.hddlib）" Command="{Binding ImportCommand}"/>
                 <MenuItem Header="このカタログを書き出す…" Command="{Binding ExportCommand}"/>
@@ -59,6 +47,9 @@
                 <MenuItem Header="ネットワークの PC・NAS を追加…" Command="{Binding AddHostCommand}"/>
                 <Separator/>
                 <MenuItem Header="接続中のドライブを調べ直す" Command="{Binding RefreshMountsCommand}"/>
+            </MenuItem>
+            <MenuItem Header="設定(_O)">
+                <MenuItem Header="管理対象の拡張子・除外フォルダ…" Command="{Binding ShowSettingsCommand}"/>
             </MenuItem>
             <MenuItem Header="表示(_V)">
                 <MenuItem Header="重複・バックアップ…" Command="{Binding ShowDuplicatesCommand}"/>
@@ -86,7 +77,7 @@
 
                 <TextBlock Text="🔍" VerticalAlignment="Center" Margin="0,0,6,0"/>
                 <TextBox x:Name="SearchBox" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" Width="300"
-                         ToolTip="ファイル名の一部（空白で区切ると AND、Esc で消去）。空にするとツリーで選んだフォルダを表示"/>
+                         ToolTip="ファイル名の一部。空白で区切ると AND（すべて含む）、or か | で区切ると OR（どれかを含む）。例: M42 fits or M31 jpg。Esc で消去、空にするとツリーで選んだフォルダを表示"/>
                 <CheckBox Content="選んだ場所の中だけ" IsChecked="{Binding SearchInSelection}"
                           ToolTip="検索をツリーで選んだドライブ・フォルダの中だけにする"/>
                 <ComboBox Style="{StaticResource ToolbarCombo}" ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategory}" Margin="14,0,0,0"/>
@@ -195,10 +186,19 @@
                 </DockPanel>
 
                 <DataGrid x:Name="ItemsGrid" Grid.Row="1" ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem}"
+                          HorizontalScrollBarVisibility="Auto" FrozenColumnCount="0"
                           MouseDoubleClick="Items_MouseDoubleClick" KeyDown="Items_KeyDown">
                     <DataGrid.Columns>
-                        <DataGridTextColumn Header="フォルダ" Binding="{Binding DirRel}" Width="3*"/>
-                        <DataGridTextColumn Header="名前" Binding="{Binding Name}" Width="2*"/>
+                        <DataGridTextColumn Header="フォルダ" Binding="{Binding DirRel}" Width="420">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock"><Setter Property="ToolTip" Value="{Binding FullPath}"/></Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+                        <DataGridTextColumn Header="名前" Binding="{Binding Name}" Width="300">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock"><Setter Property="ToolTip" Value="{Binding FullPath}"/></Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
                         <DataGridTextColumn Header="サイズ" Binding="{Binding Size, Converter={StaticResource Size}}" SortMemberPath="Size" Width="90">
                             <DataGridTextColumn.ElementStyle>
                                 <Style TargetType="TextBlock"><Setter Property="HorizontalAlignment" Value="Right"/></Style>
@@ -211,6 +211,8 @@
                     </DataGrid.Columns>
                     <DataGrid.ContextMenu>
                         <ContextMenu>
+                            <MenuItem Header="ファイルを開く" Command="{Binding OpenItemCommand}" FontWeight="SemiBold"/>
+                            <Separator/>
                             <MenuItem Header="ツリーでこの場所を開く" Command="{Binding JumpToItemCommand}"/>
                             <MenuItem Header="エクスプローラーで表示" Command="{Binding RevealItemCommand}"/>
                             <MenuItem Header="パスをコピー" Command="{Binding CopyPathCommand}"/>

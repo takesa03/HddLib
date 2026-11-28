@@ -45,16 +45,29 @@ public partial class MainViewModel : ObservableObject
         _mountTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         _mountTimer.Tick += async (_, _) => { _mountTimer.Stop(); await RefreshMountsAsync(); };
 
-        var exts = settings.LoadExtensions();
-        Categories = new[] { new FilterOption<IReadOnlyList<string>?>("すべての種類", null) }
-            .Concat(exts.Categories.Where(c => c.Enabled).Select(c => new FilterOption<IReadOnlyList<string>?>(c.Name, c.Extensions.Select(ExtensionFilter.Normalize).ToList())))
-            .ToList();
-        selectedCategory = Categories[0];
+        categories = BuildCategories(settings.LoadExtensions());
+        selectedCategory = categories[0];
         selectedPeriod = Periods[0];
         selectedSize = Sizes[0];
 
         ReloadTree();
         _ = RefreshMountsAsync();
+    }
+
+    private static IReadOnlyList<FilterOption<IReadOnlyList<string>?>> BuildCategories(ExtensionSettings exts)
+        => new[] { new FilterOption<IReadOnlyList<string>?>("すべての種類", null) }
+            .Concat(exts.Categories.Where(c => c.Enabled).Select(c => new FilterOption<IReadOnlyList<string>?>(c.Name, c.Extensions.Select(ExtensionFilter.Normalize).ToList())))
+            .ToList();
+
+    /// <summary>管理対象の拡張子と、全体の除外プリセットを編集する。</summary>
+    [RelayCommand]
+    private void ShowSettings()
+    {
+        var w = new SettingsWindow(_settings, _db) { Owner = Application.Current.MainWindow };
+        if (w.ShowDialog() != true) return;
+        Categories = BuildCategories(_settings.LoadExtensions());
+        SelectedCategory = Categories[0];
+        ScanProgressText = "設定を保存しました。追加した拡張子・変えた除外ルールは、次のスキャンから反映されます";
     }
 
     // ---- 表示するもの ----
@@ -75,7 +88,7 @@ public partial class MainViewModel : ObservableObject
 
     // ---- 絞り込み ----
 
-    public IReadOnlyList<FilterOption<IReadOnlyList<string>?>> Categories { get; }
+    [ObservableProperty] private IReadOnlyList<FilterOption<IReadOnlyList<string>?>> categories;
 
     public IReadOnlyList<FilterOption<(int? MinDays, int? MaxDays)>> Periods { get; } = new[]
     {
@@ -653,6 +666,28 @@ public partial class MainViewModel : ObservableObject
         if (f == null) return;
         if (File.Exists(f.FullPath)) Process.Start("explorer.exe", $"/select,\"{f.FullPath}\"");
         else MessageBox.Show($"今は見つかりません（ドライブが未接続か、移動・削除された可能性があります）。\n{f.FullPath}", "HddLib");
+    }
+
+    /// <summary>ファイルを関連付けられたアプリで開く（ドライブがつながっているときだけ）。</summary>
+    [RelayCommand]
+    private void OpenItem(FileHit? f)
+    {
+        f ??= SelectedItem;
+        if (f == null) return;
+        if (!File.Exists(f.FullPath))
+        {
+            MessageBox.Show($"今は開けません（ドライブが未接続か、移動・削除された可能性があります）。\n{f.FullPath}", "HddLib");
+            return;
+        }
+        try
+        {
+            Process.Start(new ProcessStartInfo(f.FullPath) { UseShellExecute = true });
+        }
+        catch (System.ComponentModel.Win32Exception ex)
+        {
+            // 関連付けが無い拡張子など
+            MessageBox.Show($"開けませんでした: {ex.Message}\n{f.FullPath}", "HddLib");
+        }
     }
 
     [RelayCommand]

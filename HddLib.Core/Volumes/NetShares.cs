@@ -34,10 +34,11 @@ public static class NetShares
     private static extern int NetApiBufferFree(IntPtr buffer);
 
     /// <summary>
-    /// ファイル共有（ディスク）だけを返す。管理共有（C$ など末尾が $ のもの）は除く。
+    /// ファイル共有（ディスク）だけを返す。<paramref name="includeHidden"/> が false なら、隠し共有・管理共有（末尾が $ のもの）は除く。
+    /// ADMIN$・IPC$・print$ はファイルの置き場所ではないので常に除く。
     /// 調べられなければ例外（PC の電源が切れている、名前が違う、アクセス権が無い など）。
     /// </summary>
-    public static IReadOnlyList<NetShare> List(string host)
+    public static IReadOnlyList<NetShare> List(string host, bool includeHidden = false)
     {
         host = host.Trim().TrimStart('\\');
         if (host.Length == 0) throw new ArgumentException("PC 名を入れてください");
@@ -53,7 +54,9 @@ public static class NetShares
             {
                 var info = Marshal.PtrToStructure<SHARE_INFO_1>(buf + i * size);
                 if ((info.shi1_type & STYPE_MASK) != STYPE_DISKTREE) continue;
-                if ((info.shi1_type & STYPE_SPECIAL) != 0 || info.shi1_netname.EndsWith('$')) continue;
+                var name = info.shi1_netname;
+                if (name.Equals("ADMIN$", StringComparison.OrdinalIgnoreCase) || name.Equals("print$", StringComparison.OrdinalIgnoreCase)) continue;
+                if (!includeHidden && ((info.shi1_type & STYPE_SPECIAL) != 0 || name.EndsWith('$'))) continue;
                 list.Add(new NetShare(host, info.shi1_netname, string.IsNullOrWhiteSpace(info.shi1_remark) ? null : info.shi1_remark));
             }
             return list.OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase).ToList();
@@ -62,6 +65,16 @@ public static class NetShares
         {
             if (buf != IntPtr.Zero) NetApiBufferFree(buf);
         }
+    }
+
+    /// <summary>共有名を手で入れたとき（一覧に出ない隠し共有など）に、つながるか確かめる。</summary>
+    public static bool Exists(string host, string share)
+    {
+        host = host.Trim().TrimStart('\\');
+        share = share.Trim().Trim('\\');
+        if (host.Length == 0 || share.Length == 0) return false;
+        try { return Directory.Exists($@"\\{host}\{share}\"); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
     }
 
     private static string Describe(int rc) => rc switch

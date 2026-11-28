@@ -69,7 +69,7 @@
                                 <DataGridTextColumn Header="無駄な容量" Binding="{Binding Wasted, Converter={StaticResource Size}}" SortMemberPath="Wasted" Width="100" ElementStyle="{StaticResource RightCell}"/>
                                 <DataGridTextColumn Header="個数" Binding="{Binding Count}" Width="50" ElementStyle="{StaticResource RightCell}"/>
                                 <DataGridTextColumn Header="1つのサイズ" Binding="{Binding Size, Converter={StaticResource Size}}" SortMemberPath="Size" Width="100" ElementStyle="{StaticResource RightCell}"/>
-                                <DataGridTextColumn Header="名前（例）" Binding="{Binding SampleName}" Width="2*"/>
+                                <DataGridTextColumn Header="名前（例）" Binding="{Binding SampleName}" Width="360"/>
                                 <DataGridTextColumn Header="状態" Binding="{Binding Status}" Width="170"/>
                                 <DataGridTextColumn Header="場所" Binding="{Binding Where}" Width="140"/>
                             </DataGrid.Columns>
@@ -78,8 +78,8 @@
                         <DataGrid x:Name="MembersGrid" Grid.Row="2" MouseDoubleClick="Members_MouseDoubleClick" ToolTip="ダブルクリックでメイン画面のツリーのその場所を開く">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="ボリューム" Binding="{Binding VolumeName}" Width="160"/>
-                                <DataGridTextColumn Header="フォルダ" Binding="{Binding DirRel}" Width="3*"/>
-                                <DataGridTextColumn Header="名前" Binding="{Binding Name}" Width="2*"/>
+                                <DataGridTextColumn Header="フォルダ" Binding="{Binding DirRel}" Width="420"/>
+                                <DataGridTextColumn Header="名前" Binding="{Binding Name}" Width="300"/>
                                 <DataGridTextColumn Header="更新日時" Binding="{Binding Mtime, Converter={StaticResource FileTimeToLocal}}" SortMemberPath="Mtime" Width="130"/>
                                 <DataGridTextColumn Header="保管場所" Binding="{Binding LocationNote}" Width="120"/>
                             </DataGrid.Columns>
@@ -105,7 +105,7 @@
                                 <DataGridTextColumn Header="か所" Binding="{Binding Count}" Width="50" ElementStyle="{StaticResource RightCell}"/>
                                 <DataGridTextColumn Header="1つの容量" Binding="{Binding TotalSize, Converter={StaticResource Size}}" SortMemberPath="TotalSize" Width="100" ElementStyle="{StaticResource RightCell}"/>
                                 <DataGridTextColumn Header="ファイル数" Binding="{Binding FileCount, StringFormat=N0}" Width="80" ElementStyle="{StaticResource RightCell}"/>
-                                <DataGridTextColumn Header="フォルダ名（例）" Binding="{Binding SampleName}" Width="2*"/>
+                                <DataGridTextColumn Header="フォルダ名（例）" Binding="{Binding SampleName}" Width="360"/>
                                 <DataGridTextColumn Header="場所" Binding="{Binding Where}" Width="140"/>
                             </DataGrid.Columns>
                         </DataGrid>
@@ -144,8 +144,8 @@
                         <GridSplitter Grid.Row="1" HorizontalAlignment="Stretch"/>
                         <DataGrid x:Name="UniqueFilesGrid" Grid.Row="2" MouseDoubleClick="UniqueFiles_MouseDoubleClick" ToolTip="大きい順（最大 5,000 件）。ダブルクリックでメイン画面のツリーのその場所を開く">
                             <DataGrid.Columns>
-                                <DataGridTextColumn Header="フォルダ" Binding="{Binding DirRel}" Width="3*"/>
-                                <DataGridTextColumn Header="名前" Binding="{Binding Name}" Width="2*"/>
+                                <DataGridTextColumn Header="フォルダ" Binding="{Binding DirRel}" Width="420"/>
+                                <DataGridTextColumn Header="名前" Binding="{Binding Name}" Width="300"/>
                                 <DataGridTextColumn Header="サイズ" Binding="{Binding Size, Converter={StaticResource Size}}" SortMemberPath="Size" Width="90" ElementStyle="{StaticResource RightCell}"/>
                                 <DataGridTextColumn Header="更新日時" Binding="{Binding Mtime, Converter={StaticResource FileTimeToLocal}}" SortMemberPath="Mtime" Width="130"/>
                             </DataGrid.Columns>

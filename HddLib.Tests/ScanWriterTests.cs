@@ -282,6 +282,11 @@ public sealed class ScanWriterTests : IDisposable
         Assert.Equal(2, s.SearchFiles("fits").Count);
         Assert.Single(s.SearchFiles("31"));           // 2文字は LIKE
         Assert.Single(s.SearchFiles("オリオン 001"));  // 複数語は AND
+        Assert.Single(s.SearchFiles("オリオン and 001"));
+        Assert.Equal(2, s.SearchFiles("オリオン or アンドロメダ").Count);   // OR
+        Assert.Equal(2, s.SearchFiles("M42|M31").Count);
+        Assert.Equal(2, s.SearchFiles("オリオン 001 OR IMG").Count);      // (オリオン AND 001) OR IMG
+        Assert.Empty(s.SearchFiles("オリオン アンドロメダ"));
         Assert.Empty(s.SearchFiles("存在しない名前"));
 
         var hit = s.SearchFiles("IMG_0001")[0];

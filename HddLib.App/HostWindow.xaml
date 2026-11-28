@@ -12,6 +12,14 @@
             <TextBlock Text="PC 名" VerticalAlignment="Center" Margin="0,0,8,0"/>
             <TextBox x:Name="HostBox"/>
         </DockPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+            <CheckBox x:Name="IncludeHidden" DockPanel.Dock="Right" Content="隠し共有も表示（C$ など）" Foreground="{StaticResource TextPrimaryBrush}"
+                      VerticalAlignment="Center" Margin="10,0,0,0" Click="IncludeHidden_Click"
+                      ToolTip="末尾が $ の共有も一覧に出す。管理共有（C$・D$）は管理者の資格情報が必要です"/>
+            <Button DockPanel.Dock="Right" Content="追加" Click="AddManual_Click" Margin="6,0,0,0"/>
+            <TextBlock Text="共有名を手で追加" VerticalAlignment="Center" Margin="0,0,8,0"/>
+            <TextBox x:Name="ManualBox" ToolTip="一覧に出ない隠し共有の名前（例: Data$、D$）。PC 名の後ろの部分だけを入れます"/>
+        </DockPanel>
         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
             <Button Content="チェックした共有を登録してスキャン" Click="Scan_Click"/>
             <Button Content="閉じる" IsCancel="True" Margin="8,0,0,0" Width="80"/>

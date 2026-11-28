@@ -61,19 +61,18 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>検索結果ではツリーのその場所へ、フォルダ表示ではエクスプローラーで表示。</summary>
+    /// <summary>ダブルクリック・Enter でファイルを開く（ツリーへの移動・エクスプローラー表示は右クリックメニュー）。</summary>
     private void Items_MouseDoubleClick(object sender, MouseButtonEventArgs e)
     {
         if (FindParent<DataGridRow>(e.OriginalSource as DependencyObject)?.Item is not FileHit hit) return;
-        if (_vm.SearchText.Trim().Length > 0 || _vm.IncludeSubfolders) _vm.JumpToItemCommand.Execute(hit);
-        else _vm.RevealItemCommand.Execute(hit);
+        _vm.OpenItemCommand.Execute(hit);
     }
 
     private void Items_KeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.Enter && _vm.SelectedItem is { } hit)
         {
-            _vm.RevealItemCommand.Execute(hit);
+            _vm.OpenItemCommand.Execute(hit);
             e.Handled = true;
         }
     }
