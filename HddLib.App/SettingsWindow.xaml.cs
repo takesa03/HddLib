@@ -32,6 +32,7 @@ public partial class SettingsWindow : Window
         LoadPresets(ex);
         PresetsList.ItemsSource = _presets;
         SkipHidden.IsChecked = ex.SkipHiddenFiles;
+        QuickHashAfterScan.IsChecked = store.LoadApp().QuickHashAfterScan;
         RefreshOthers();
     }
 
@@ -189,6 +190,9 @@ public partial class SettingsWindow : Window
             SkipHiddenFiles = SkipHidden.IsChecked == true,
             Presets = _presets.Select(p => new ExcludePreset { Name = p.Name.Trim(), Enabled = p.Enabled, Rules = p.Rules().ToList() }).ToList(),
         });
+        var app = _store.LoadApp();
+        app.QuickHashAfterScan = QuickHashAfterScan.IsChecked == true;
+        _store.Save(app);
         DialogResult = true;
     }
 

@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
@@ -387,6 +387,36 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void CancelScan() => _scanCts?.Cancel();
 
+    /// <summary>
+    /// スキャンした場所（スキャン対象フォルダごと）のファイルのうち、同じサイズのものが他にもあって未計算のものの部分ハッシュを計算する。
+    /// 他の場所のファイルは読まない。計算するものが無ければ null。
+    /// </summary>
+    private async Task<string?> QuickHashAfterScan(VolumeScanResult result, string head, CancellationToken ct)
+    {
+        var dbPath = _db.Path;
+        var online = _volumes.OnlineMounts();
+        var scopes = result.Roots.Where(r => r.Applied != null)
+            .Select(r => new DupScope(result.Volume.Id, r.RelPath, ""))
+            .ToList();
+        if (scopes.Count == 0) return null;
+        var title = $"{head}部分ハッシュ";
+        var progress = new Progress<HashProgress>(p =>
+            ScanProgressText = $"{title}: {p.Done:N0}/{p.Total:N0}  {VolumeRepository.FormatSize(p.Bytes)}/{VolumeRepository.FormatSize(p.TotalBytes)}  {p.Elapsed:mm\\:ss}  {p.Current}");
+        var r = await Task.Run(() =>
+        {
+            using var db = CatalogDb.Open(dbPath);
+            var repo = new DuplicateRepository(db);
+            // スキャンした場所のファイルだけ。他の場所の相手は、その場所のスキャンか重複画面で計算する
+            var targets = scopes.SelectMany(s => repo.PendingQuickHashInside(online, s))
+                .DistinctBy(t => t.FileId).ToList();
+            return targets.Count == 0 ? null : new HashRunner(repo).RunQuick(targets, progress, ct);
+        });
+        if (r == null) return null;
+        return $"部分ハッシュ {r.Hashed:N0} 件 {r.Elapsed.TotalSeconds:0.0} 秒" +
+               (r.Errors > 0 ? $"（読めなかったもの {r.Errors}）" : "") +
+               (r.Cancelled ? "（キャンセル。計算済みの分は保存）" : "");
+    }
+
     private Task ScanPath(string path) => ScanPaths(new[] { path });
 
     /// <summary>順にスキャンする（一括スキャン）。1つ失敗しても次へ進む。</summary>
@@ -426,6 +456,14 @@ public partial class MainViewModel : ObservableObject
                     if (result.Warning != null) MessageBox.Show(result.Warning, "HddLib", MessageBoxButton.OK, MessageBoxImage.Warning);
                     _unregistered = _unregistered.Where(u => !u.RootPath.Equals(result.Volume.LastMount, StringComparison.OrdinalIgnoreCase)).ToList();
                     if (result.Cancelled) { summaries.Add("キャンセルしました（そのボリュームの DB は変えていません）"); break; }
+
+                    // 続けて、スキャンした場所の重複候補の部分ハッシュを計算する（設定で切り替え）
+                    if (_settings.LoadApp().QuickHashAfterScan)
+                    {
+                        var h = await QuickHashAfterScan(result, head, ct: _scanCts.Token);
+                        if (h != null) summaries.Add(h);
+                        if (_scanCts.IsCancellationRequested) break;
+                    }
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
                 {
@@ -612,7 +650,26 @@ public partial class MainViewModel : ObservableObject
 
     /// <summary>重複とバックアップの画面を開く（開いていれば前に出す）。メイン画面と並べて使える。</summary>
     [RelayCommand]
-    private void ShowDuplicates()
+    private void ShowDuplicates() => OpenDuplicates();
+
+    /// <summary>ツリーで選んでいるボリューム・フォルダに関係する重複を調べる。</summary>
+    [RelayCommand]
+    private void ShowDuplicatesForSelected()
+    {
+        OpenDuplicates();
+        _dupWindow?.SetScope(SelectedDupScope());
+        _dupWindow?.ShowFolderView();
+    }
+
+    /// <summary>ツリーで選んでいる場所を、重複を調べる範囲として表したもの。</summary>
+    private DupScope? SelectedDupScope() => SelectedNode switch
+    {
+        FolderNode f => new DupScope(f.VolumeNode.Volume.Id, f.Dir.RelPath, $"{f.VolumeNode.Name}  \\{f.Dir.RelPath}"),
+        VolumeNode v => new DupScope(v.Volume.Id, "", $"{v.Name}（ボリューム全体）"),
+        _ => null,
+    };
+
+    private void OpenDuplicates()
     {
         if (_dupWindow is { IsLoaded: true })
         {
@@ -628,10 +685,26 @@ public partial class MainViewModel : ObservableObject
                 _suppressList = false;
                 RevealFolder(vid, rel);
                 Application.Current.MainWindow.Activate();
-            })
+            },
+            SelectedDupScope)
         { Owner = Application.Current.MainWindow };
         _dupWindow.Closed += (_, _) => _dupWindow = null;
         _dupWindow.Show();
+    }
+
+    [RelayCommand]
+    private void ShowImageBackups()
+    {
+        var w = new ImageBackupsWindow(new ImageBackupRepository(_db).All(), (vid, rel) =>
+        {
+            _suppressList = true;
+            SearchText = "";
+            _suppressList = false;
+            RevealFolder(vid, rel);
+            Application.Current.MainWindow.Activate();
+        })
+        { Owner = Application.Current.MainWindow };
+        w.Show();
     }
 
     [RelayCommand]

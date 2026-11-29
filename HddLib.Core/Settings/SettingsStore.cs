@@ -13,6 +13,7 @@ public sealed class SettingsStore
 {
     public const string ExcludeFileName = "exclude_presets.json";
     public const string ExtensionsFileName = "extensions.json";
+    public const string AppFileName = "app_settings.json";
 
     private static readonly JsonSerializerOptions Json = new()
     {
@@ -34,6 +35,16 @@ public sealed class SettingsStore
 
     public void Save(ExcludeSettings s) => Save(ExcludeFileName, s);
     public void Save(ExtensionSettings s) => Save(ExtensionsFileName, s);
+    public void Save(AppSettings s) => Save(AppFileName, s);
+
+    /// <summary>アプリの動作の設定。ファイルが無ければ既定値（書き出さない）。</summary>
+    public AppSettings LoadApp()
+    {
+        var path = Path.Combine(DataDir, AppFileName);
+        if (!File.Exists(path)) return new AppSettings();
+        using var fs = File.OpenRead(path);
+        return JsonSerializer.Deserialize<AppSettings>(fs, Json) ?? new AppSettings();
+    }
 
     /// <summary>組み込みの既定値（「既定に戻す」用）。</summary>
     public static ExcludeSettings DefaultExclude() => ReadDefault<ExcludeSettings>(ExcludeFileName);

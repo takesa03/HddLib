@@ -1,4 +1,4 @@
-<Window x:Class="HddLib.App.DuplicatesWindow"
+﻿<Window x:Class="HddLib.App.DuplicatesWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="重複とバックアップ" Width="1200" Height="760" MinWidth="800" MinHeight="480"
@@ -30,6 +30,18 @@
             <Setter Property="MinWidth" Value="200"/>
             <Setter Property="Margin" Value="8,0,0,0"/>
         </Style>
+        <!-- 色付きの文字。Tag の色で表示し、選んだ行（緑）の上では白にする -->
+        <Style x:Key="SelWhite" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{Binding Tag, RelativeSource={RelativeSource Self}}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=TreeViewItem}}" Value="True">
+                    <Setter Property="Foreground" Value="White"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=DataGridRow}}" Value="True">
+                    <Setter Property="Foreground" Value="White"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
         <Style x:Key="RightCell" TargetType="TextBlock"><Setter Property="HorizontalAlignment" Value="Right"/></Style>
     </Window.Resources>
 
@@ -42,22 +54,63 @@
             </DockPanel>
         </Border>
 
+        <!-- 範囲と絞り込み（3つのタブに共通） -->
+        <Border DockPanel.Dock="Top" Background="{StaticResource SectionBrush}" Padding="8,6" Margin="0,0,0,6">
+            <StackPanel>
+                <DockPanel>
+                    <TextBlock Text="範囲:" VerticalAlignment="Center" Width="64" Foreground="{StaticResource TextSecondaryBrush}"/>
+                    <Button DockPanel.Dock="Right" Content="すべてに戻す" Click="ScopeAll_Click" Margin="6,0,0,0"/>
+                    <Button DockPanel.Dock="Right" Content="メイン画面で選んでいる場所にする" Click="ScopeFromMain_Click" Margin="6,0,0,0"
+                            ToolTip="メイン画面のツリーで選んでいるボリューム・フォルダに関係する重複だけを調べる"/>
+                    <CheckBox x:Name="InsideOnlyBox" DockPanel.Dock="Right" Content="範囲の中どうしだけ比べる" VerticalAlignment="Center" Margin="12,0,0,0"
+                              Click="Filter_Changed" IsEnabled="False"
+                              ToolTip="オフ: 範囲の中のファイルと、そのコピー（どこにあっても）&#10;オン: 範囲の中で重なっているものだけ（外のコピーは数えない）"/>
+                    <TextBlock x:Name="ScopeText" Text="すべてのボリューム" VerticalAlignment="Center" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                </DockPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                    <TextBlock Text="絞り込み:" VerticalAlignment="Center" Width="64" Foreground="{StaticResource TextSecondaryBrush}"/>
+                    <TextBox x:Name="FilterBox" Width="260" VerticalContentAlignment="Center" TextChanged="FilterBox_TextChanged"
+                             ToolTip="名前・フォルダに含まれる語。空白区切りはすべて含む（AND）、or か | でどれか（OR）。Esc で消す"/>
+                    <TextBlock Text="サイズ" VerticalAlignment="Center" Margin="12,0,0,0" Foreground="{StaticResource TextSecondaryBrush}"/>
+                    <ComboBox x:Name="MinSizeBox" MinWidth="110" SelectionChanged="Filter_Changed"
+                              ToolTip="ファイルは1つのサイズ、フォルダは1つの容量">
+                        <ComboBoxItem Content="すべて" IsSelected="True" Tag="0"/>
+                        <ComboBoxItem Content="1 MB 以上" Tag="1048576"/>
+                        <ComboBoxItem Content="10 MB 以上" Tag="10485760"/>
+                        <ComboBoxItem Content="100 MB 以上" Tag="104857600"/>
+                        <ComboBoxItem Content="1 GB 以上" Tag="1073741824"/>
+                        <ComboBoxItem Content="10 GB 以上" Tag="10737418240"/>
+                    </ComboBox>
+                    <TextBlock Text="場所" VerticalAlignment="Center" Margin="12,0,0,0" Foreground="{StaticResource TextSecondaryBrush}"/>
+                    <ComboBox x:Name="GroupFilter" MinWidth="150" SelectionChanged="Filter_Changed" ToolTip="バックアップの無いファイルのタブには効きません">
+                        <ComboBoxItem Content="すべて" IsSelected="True"/>
+                        <ComboBoxItem Content="同じボリューム内だけ（純粋な無駄）"/>
+                        <ComboBoxItem Content="別ボリュームにまたがるものだけ（バックアップの可能性）"/>
+                    </ComboBox>
+                    <TextBlock Text="状態" VerticalAlignment="Center" Margin="12,0,0,0" Foreground="{StaticResource TextSecondaryBrush}"/>
+                    <ComboBox x:Name="StatusFilter" MinWidth="150" SelectionChanged="Filter_Changed" ToolTip="ファイルの重複のタブだけに効きます">
+                        <ComboBoxItem Content="すべて" IsSelected="True"/>
+                        <ComboBoxItem Content="確定（全体ハッシュ一致）"/>
+                        <ComboBoxItem Content="候補（部分ハッシュ一致）"/>
+                        <ComboBoxItem Content="中身が違うものあり"/>
+                    </ComboBox>
+                    <Button Content="条件を消す" Click="ClearFilter_Click" Margin="12,0,0,0"/>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
         <TabControl x:Name="Tabs" SelectionChanged="Tabs_SelectionChanged">
             <!-- ファイルの重複 -->
             <TabItem Header="ファイルの重複">
                 <DockPanel Margin="6">
                     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,6">
                         <Button x:Name="QuickButton" Content="部分ハッシュを計算" Click="Quick_Click"
-                                ToolTip="同じサイズのファイルが他にもあるものについて、先頭・中央・末尾だけを読んで比べる（接続中のボリュームのみ）"/>
+                                ToolTip="同じサイズのファイルが他にもあるものについて、先頭・中央・末尾だけを読んで比べる（接続中のボリュームのみ）。範囲を決めていればその範囲に関係するものだけ"/>
                         <Button x:Name="FullButton" Content="選んだまとまりを全体ハッシュで確定" Click="Full_Click" Margin="6,0,0,0"
                                 ToolTip="ファイル全体を読んで中身が同じか確かめる（大きいファイルは時間がかかる）"/>
-                        <ComboBox x:Name="GroupFilter" SelectionChanged="GroupFilter_SelectionChanged">
-                            <ComboBoxItem Content="すべてのまとまり" IsSelected="True"/>
-                            <ComboBoxItem Content="同じボリューム内の重複だけ（純粋な無駄）"/>
-                            <ComboBoxItem Content="別ボリュームにまたがるものだけ（バックアップの可能性）"/>
-                        </ComboBox>
                     </StackPanel>
-                    <TextBlock x:Name="FileSummary" DockPanel.Dock="Top" Foreground="{StaticResource CautionBrush}" Margin="0,0,0,6" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="FileSummary" DockPanel.Dock="Top" Foreground="{StaticResource CautionBrush}" Margin="0,0,0,2" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="PendingText" DockPanel.Dock="Top" Foreground="{StaticResource AccentBrush}" Margin="0,0,0,6" TextWrapping="Wrap" Visibility="Collapsed"/>
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="3*"/>
@@ -74,6 +127,8 @@
                                 <DataGridTextColumn Header="場所" Binding="{Binding Where}" Width="140"/>
                             </DataGrid.Columns>
                         </DataGrid>
+                        <TextBlock x:Name="EmptyHint" Visibility="Collapsed" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   TextAlignment="Center" TextWrapping="Wrap" LineHeight="22" Foreground="{StaticResource TextSecondaryBrush}"/>
                         <GridSplitter Grid.Row="1" HorizontalAlignment="Stretch"/>
                         <DataGrid x:Name="MembersGrid" Grid.Row="2" MouseDoubleClick="Members_MouseDoubleClick" ToolTip="ダブルクリックでメイン画面のツリーのその場所を開く">
                             <DataGrid.Columns>
@@ -84,6 +139,113 @@
                                 <DataGridTextColumn Header="保管場所" Binding="{Binding LocationNote}" Width="120"/>
                             </DataGrid.Columns>
                         </DataGrid>
+                    </Grid>
+                </DockPanel>
+            </TabItem>
+
+            <!-- フォルダ別に見る -->
+            <TabItem Header="フォルダ別に見る">
+                <DockPanel Margin="6">
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,6">
+                        <Button x:Name="FolderQuickButton" Content="選んだフォルダの部分ハッシュを計算" Click="FolderQuick_Click"
+                                ToolTip="左で選んだフォルダ（下のフォルダを含む）のファイルと、同じサイズの相手のファイルを読んで比べる（接続中のボリュームのみ）"/>
+                        <CheckBox x:Name="WithSubBox" Content="下のフォルダのファイルも並べる" Checked="FolderView_Changed" Unchecked="FolderView_Changed" VerticalAlignment="Center" Margin="14,0,0,0"/>
+                        <TextBlock Text="表示:" VerticalAlignment="Center" Margin="14,0,4,0" Foreground="{StaticResource TextSecondaryBrush}"/>
+                        <ComboBox x:Name="CopyStateFilter" SelectedIndex="0" SelectionChanged="FolderView_Changed">
+                            <ComboBoxItem Content="すべてのファイル"/>
+                            <ComboBoxItem Content="コピー無しだけ"/>
+                            <ComboBoxItem Content="同じボリューム内だけにコピー"/>
+                            <ComboBoxItem Content="別ボリュームにコピーあり"/>
+                            <ComboBoxItem Content="未計算だけ"/>
+                        </ComboBox>
+                    </StackPanel>
+                    <TextBlock x:Name="FolderViewSummary" DockPanel.Dock="Top" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,6" TextWrapping="Wrap"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="360" MinWidth="160"/>
+                            <ColumnDefinition Width="4"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TreeView x:Name="ScopeTree" SelectedItemChanged="ScopeTree_SelectedItemChanged" MouseDoubleClick="ScopeTree_MouseDoubleClick">
+                            <TreeView.ItemContainerStyle>
+                                <Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
+                                    <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>
+                                    <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}"/>
+                                    <Setter Property="ToolTip" Value="{Binding ToolTip}"/>
+                                </Style>
+                            </TreeView.ItemContainerStyle>
+                            <TreeView.ItemTemplate>
+                                <HierarchicalDataTemplate ItemsSource="{Binding Children}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="📁" Margin="0,0,5,0"/>
+                                        <TextBlock Text="{Binding Name}" Tag="{StaticResource TextPrimaryBrush}" Style="{StaticResource SelWhite}"/>
+                                        <TextBlock Text="{Binding CountText}" Margin="8,0,0,0" Tag="{StaticResource TextDimBrush}" Style="{StaticResource SelWhite}"/>
+                                        <TextBlock Text="✔" Margin="6,0,0,0" Tag="{StaticResource OnlineBrush}" Style="{StaticResource SelWhite}"
+                                                   Visibility="{Binding AllBackedUp, Converter={StaticResource BoolToVis}}"/>
+                                        <TextBlock Text="{Binding NoCopyText}" Margin="6,0,0,0" Tag="{StaticResource WarningBrush}" Style="{StaticResource SelWhite}"/>
+                                        <TextBlock Text="{Binding SameVolumeText}" Margin="6,0,0,0" Tag="{StaticResource CautionBrush}" Style="{StaticResource SelWhite}"/>
+                                        <TextBlock Text="{Binding PendingText}" Margin="6,0,0,0" Tag="{StaticResource TextSecondaryBrush}" Style="{StaticResource SelWhite}"/>
+                                    </StackPanel>
+                                </HierarchicalDataTemplate>
+                            </TreeView.ItemTemplate>
+                        </TreeView>
+                        <TextBlock x:Name="FolderViewHint" Grid.ColumnSpan="3" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   TextAlignment="Center" TextWrapping="Wrap" LineHeight="22" Foreground="{StaticResource TextSecondaryBrush}"/>
+                        <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch"/>
+                        <Grid Grid.Column="2">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="3*"/>
+                                <RowDefinition Height="4"/>
+                                <RowDefinition Height="2*"/>
+                            </Grid.RowDefinitions>
+                            <DataGrid x:Name="DirFilesGrid" SelectionChanged="DirFilesGrid_SelectionChanged" MouseDoubleClick="DirFiles_MouseDoubleClick"
+                                      ToolTip="ダブルクリックでメイン画面のツリーのその場所を開く">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="名前" Binding="{Binding Hit.Name}" Width="300"/>
+                                    <DataGridTextColumn x:Name="DirFilesFolderColumn" Header="フォルダ" Binding="{Binding SubPath}" Width="200" Visibility="Collapsed"/>
+                                    <DataGridTextColumn Header="サイズ" Binding="{Binding Hit.Size, Converter={StaticResource Size}}" SortMemberPath="Hit.Size" Width="90" ElementStyle="{StaticResource RightCell}"/>
+                                    <DataGridTemplateColumn Header="同じファイル（これを含む）" SortMemberPath="State" Width="190">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding StateText}" Margin="4,0">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding State}" Value="None">
+                                                                    <Setter Property="Foreground" Value="{StaticResource WarningBrush}"/>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding State}" Value="SameVolume">
+                                                                    <Setter Property="Foreground" Value="{StaticResource CautionBrush}"/>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding State}" Value="Pending">
+                                                                    <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}"/>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=DataGridRow}}" Value="True">
+                                                                    <Setter Property="Foreground" Value="White"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTextColumn Header="コピーのあるボリューム" Binding="{Binding CopyVolumes}" Width="240"/>
+                                    <DataGridTextColumn Header="更新日時" Binding="{Binding Hit.Mtime, Converter={StaticResource FileTimeToLocal}}" SortMemberPath="Hit.Mtime" Width="130"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                            <GridSplitter Grid.Row="1" HorizontalAlignment="Stretch"/>
+                            <DataGrid x:Name="CopiesGrid" Grid.Row="2" MouseDoubleClick="Copies_MouseDoubleClick" ToolTip="上で選んだファイルと同じもの（1行目が選んだファイル自身）。ダブルクリックでメイン画面のツリーのその場所を開く">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="ボリューム" Binding="{Binding VolumeName}" Width="160"/>
+                                    <DataGridTextColumn Header="フォルダ" Binding="{Binding DirRel}" Width="380"/>
+                                    <DataGridTextColumn Header="名前" Binding="{Binding Name}" Width="260"/>
+                                    <DataGridTextColumn Header="更新日時" Binding="{Binding Mtime, Converter={StaticResource FileTimeToLocal}}" SortMemberPath="Mtime" Width="130"/>
+                                    <DataGridTextColumn Header="保管場所" Binding="{Binding LocationNote}" Width="120"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </Grid>
                     </Grid>
                 </DockPanel>
             </TabItem>

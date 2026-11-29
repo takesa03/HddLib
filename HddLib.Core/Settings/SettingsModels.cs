@@ -38,3 +38,10 @@ public sealed class ExtensionCategory
     /// <summary>追加候補（設定画面で有効にすると <see cref="Extensions"/> へ移す）。</summary>
     [JsonPropertyName("candidates")] public List<string> Candidates { get; set; } = new();
 }
+
+/// <summary>アプリの動作の設定（Data\app_settings.json）。</summary>
+public sealed class AppSettings
+{
+    /// <summary>スキャンのあと、重複の可能性があるファイル（同じサイズの相手がいるもの）の部分ハッシュを続けて計算する。</summary>
+    [JsonPropertyName("quickHashAfterScan")] public bool QuickHashAfterScan { get; set; } = true;
+}

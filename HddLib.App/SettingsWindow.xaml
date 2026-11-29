@@ -154,6 +154,15 @@
                     </StackPanel>
                 </Grid>
             </TabItem>
+
+            <!-- スキャン -->
+            <TabItem Header="スキャン">
+                <StackPanel Margin="10">
+                    <CheckBox x:Name="QuickHashAfterScan" Content="スキャンのあと、続けて部分ハッシュを計算する（重複を見つけるため）"/>
+                    <TextBlock Margin="24,6,0,0" TextWrapping="Wrap" Foreground="{StaticResource TextSecondaryBrush}"
+                               Text="スキャンした場所のファイルのうち、同じサイズのファイルが他にもあるものだけ、先頭・中央・末尾を読みます。他のドライブ・NAS のファイルは読みません（それぞれをスキャンしたとき、または重複画面の「部分ハッシュを計算」で計算します）。計算済みのファイルは読みません。新しいフォルダやボリュームを足したときは、その分スキャンが長くなります（USB HDD で 1 万件あたり数分）。途中でキャンセルしても、計算済みの分は保存されます。"/>
+                </StackPanel>
+            </TabItem>
         </TabControl>
     </DockPanel>
 </Window>

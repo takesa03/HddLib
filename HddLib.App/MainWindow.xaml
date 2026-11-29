@@ -1,4 +1,4 @@
-<Window x:Class="HddLib.App.MainWindow"
+﻿<Window x:Class="HddLib.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:HddLib.App"
@@ -49,11 +49,12 @@
                 <MenuItem Header="接続中のドライブを調べ直す" Command="{Binding RefreshMountsCommand}"/>
             </MenuItem>
             <MenuItem Header="設定(_O)">
-                <MenuItem Header="管理対象の拡張子・除外フォルダ…" Command="{Binding ShowSettingsCommand}"/>
+                <MenuItem Header="設定…（管理対象の拡張子・除外フォルダ・スキャン）" Command="{Binding ShowSettingsCommand}"/>
             </MenuItem>
             <MenuItem Header="表示(_V)">
                 <MenuItem Header="重複・バックアップ…" Command="{Binding ShowDuplicatesCommand}"/>
                 <MenuItem Header="統計…" Command="{Binding ShowStatsCommand}"/>
+                <MenuItem Header="イメージバックアップ…" Command="{Binding ShowImageBackupsCommand}"/>
                 <MenuItem Header="飛ばしたフォルダ…" Command="{Binding ShowErrorsCommand}"/>
             </MenuItem>
         </Menu>
@@ -159,6 +160,7 @@
                         <ContextMenu>
                             <MenuItem Header="ここをスキャン（未登録なら登録してスキャン）" Command="{Binding ScanSelectedCommand}"/>
                             <MenuItem Header="エクスプローラーで開く" Command="{Binding OpenInExplorerCommand}"/>
+                            <MenuItem Header="ここの重複・バックアップを調べる…" Command="{Binding ShowDuplicatesForSelectedCommand}"/>
                             <Separator/>
                             <MenuItem Header="このフォルダを除外…" Command="{Binding ExcludeFolderCommand}"/>
                             <MenuItem Header="ボリュームの設定…（表示名・保管場所・スキャン対象・除外）" Command="{Binding EditVolumeCommand}"/>
@@ -259,20 +261,6 @@
         <Border Grid.Row="3" Background="{StaticResource SectionBrush}" Padding="8,3" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0">
             <DockPanel>
                 <TextBlock DockPanel.Dock="Right" Text="{Binding StatusText}" Foreground="{StaticResource TextSecondaryBrush}" Margin="12,0,0,0"/>
-                <TextBlock DockPanel.Dock="Right" Margin="12,0,0,0" ToolTip="直近のスキャンで読めずに飛ばしたフォルダ">
-                    <TextBlock.Style>
-                        <Style TargetType="TextBlock">
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding ErrorCount}" Value="0">
-                                    <Setter Property="Visibility" Value="Collapsed"/>
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </TextBlock.Style>
-                    <Hyperlink Command="{Binding ShowErrorsCommand}" Foreground="{StaticResource CautionBrush}">
-                        <Run Text="飛ばしたフォルダ"/> <Run Text="{Binding ErrorCount, Mode=OneWay}"/> <Run Text="件"/>
-                    </Hyperlink>
-                </TextBlock>
                 <TextBlock Text="{Binding ScanProgressText}" Foreground="{StaticResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis"/>
             </DockPanel>
         </Border>
