@@ -63,14 +63,14 @@ public partial class SettingsWindow : Window
     private void RemoveCategory_Click(object sender, RoutedEventArgs e)
     {
         if (((FrameworkElement)sender).Tag is not CategoryItem c) return;
-        if (MessageBox.Show(this, $"カテゴリ「{c.Name}」を削除しますか？", "設定", MessageBoxButton.OKCancel) != MessageBoxResult.OK) return;
+        if (DarkMessageBox.Show(this, $"カテゴリ「{c.Name}」を削除しますか？", "設定", MessageBoxButton.OKCancel) != MessageBoxResult.OK) return;
         _categories.Remove(c);
         RefreshOthers();
     }
 
     private void ResetExtensions_Click(object sender, RoutedEventArgs e)
     {
-        if (MessageBox.Show(this, "管理対象の拡張子を最初の状態に戻しますか？", "設定", MessageBoxButton.OKCancel) != MessageBoxResult.OK) return;
+        if (DarkMessageBox.Show(this, "管理対象の拡張子を最初の状態に戻しますか？", "設定", MessageBoxButton.OKCancel) != MessageBoxResult.OK) return;
         LoadExtensions(SettingsStore.DefaultExtensions());
         RefreshOthers();
     }
@@ -142,14 +142,14 @@ public partial class SettingsWindow : Window
     private void RemovePreset_Click(object sender, RoutedEventArgs e)
     {
         if (_editing == null) return;
-        if (MessageBox.Show(this, $"プリセット「{_editing.Name}」を削除しますか？", "設定", MessageBoxButton.OKCancel) != MessageBoxResult.OK) return;
+        if (DarkMessageBox.Show(this, $"プリセット「{_editing.Name}」を削除しますか？", "設定", MessageBoxButton.OKCancel) != MessageBoxResult.OK) return;
         _presets.Remove(_editing);
         if (_presets.Count > 0) PresetsList.SelectedIndex = 0;
     }
 
     private void ResetExclude_Click(object sender, RoutedEventArgs e)
     {
-        if (MessageBox.Show(this, "除外プリセットを最初の状態に戻しますか？", "設定", MessageBoxButton.OKCancel) != MessageBoxResult.OK) return;
+        if (DarkMessageBox.Show(this, "除外プリセットを最初の状態に戻しますか？", "設定", MessageBoxButton.OKCancel) != MessageBoxResult.OK) return;
         var d = SettingsStore.DefaultExclude();
         LoadPresets(d);
         SkipHidden.IsChecked = d.SkipHiddenFiles;

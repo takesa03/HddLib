@@ -29,7 +29,7 @@ public partial class App : Application
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"起動できませんでした。\n{ex.Message}", "HddLib", MessageBoxButton.OK, MessageBoxImage.Error);
+            DarkMessageBox.Show($"起動できませんでした。\n{ex.Message}", "HddLib", MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown(1);
         }
     }

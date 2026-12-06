@@ -59,7 +59,7 @@ public partial class VolumeSettingsWindow : Window
         var loc = VolumeIdentifier.Locate(dlg.FolderName);
         if (!loc.RootPath.Equals(_volume.LastMount, StringComparison.OrdinalIgnoreCase))
         {
-            MessageBox.Show(this, $"このボリューム（{_volume.LastMount}）の中のフォルダを選んでください。", "HddLib");
+            DarkMessageBox.Show(this, $"このボリューム（{_volume.LastMount}）の中のフォルダを選んでください。", "HddLib");
             return;
         }
         if (_roots.Any(r => r.RelPath.Equals(loc.RelPath, StringComparison.OrdinalIgnoreCase))) return;
@@ -85,11 +85,11 @@ public partial class VolumeSettingsWindow : Window
         var name = NameBox.Text.Trim();
         if (name.Length == 0)
         {
-            MessageBox.Show(this, "表示名を入れてください。", "HddLib");
+            DarkMessageBox.Show(this, "表示名を入れてください。", "HddLib");
             return;
         }
         if (_roots.Count(r => r.Enabled) == 0 &&
-            MessageBox.Show(this, "有効なスキャン対象フォルダがありません。このままだとスキャンしても何も調べません。保存しますか？", "HddLib",
+            DarkMessageBox.Show(this, "有効なスキャン対象フォルダがありません。このままだとスキャンしても何も調べません。保存しますか？", "HddLib",
                 MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
             return;
 

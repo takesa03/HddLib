@@ -213,7 +213,7 @@ public partial class DuplicatesWindow : Window
         // HDD は 100MB/s 程度として目安を出す
         var est = TimeSpan.FromSeconds(bytes / 100e6);
         if (est > TimeSpan.FromMinutes(1) &&
-            MessageBox.Show(this, $"{targets.Count:N0} ファイル {VolumeRepository.FormatSize(bytes)} を読みます。目安 {est:h\\:mm\\:ss}（途中でキャンセルできます）。始めますか？",
+            DarkMessageBox.Show(this, $"{targets.Count:N0} ファイル {VolumeRepository.FormatSize(bytes)} を読みます。目安 {est:h\\:mm\\:ss}（途中でキャンセルできます）。始めますか？",
                 "全体ハッシュ", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK)
             return;
         await RunHash(targets, full: true, $"全体ハッシュ {targets.Count:N0} ファイル {VolumeRepository.FormatSize(bytes)}");

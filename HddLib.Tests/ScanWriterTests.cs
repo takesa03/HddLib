@@ -99,6 +99,28 @@ public sealed class ScanWriterTests : IDisposable
     }
 
     [Fact]
+    public void Rescan_RemovesDeletedFolderTree()
+    {
+        Write(@"keep\k.jpg", 10);
+        Write(@"old\1.jpg", 100);
+        Write(@"old\sub\2.jpg", 200);
+        Write(@"old\sub\deep\3.jpg", 300);
+        Scan(now: "2026-01-01T00:00:00Z");
+        _db.Exec("UPDATE files SET quick_hash = x'01'");
+
+        Directory.Delete(Path.Combine(_root, "old"), true);
+        var r = Scan(now: "2026-02-01T00:00:00Z");
+
+        Assert.Equal(3, r.Removed);
+        Assert.Equal(1, FileCount());
+        // フォルダの行も子・孫まで残らない
+        Assert.Equal(0L, _db.Scalar("SELECT COUNT(*) FROM dirs WHERE rel_path = 'old' OR rel_path LIKE 'old\\%'"));
+        // 親（ルート）の合計も消えた分だけ減る
+        Assert.Equal(10L, _db.Scalar("SELECT total_size FROM dirs WHERE rel_path = ''"));
+        Assert.Equal(1L, _db.Scalar("SELECT file_count FROM dirs WHERE rel_path = ''"));
+    }
+
+    [Fact]
     public void PartialScan_TouchesOnlyScope()
     {
         Write(@"a\1.jpg", 1);

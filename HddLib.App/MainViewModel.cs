@@ -453,7 +453,7 @@ public partial class MainViewModel : ObservableObject
                             ? $"{(r.RelPath.Length == 0 ? "(全体)" : r.RelPath)}: {r.Summary.Files:N0} 件  追加 {a.Added:N0} / 変更 {a.Changed:N0} / 削除 {a.Removed:N0} / 飛ばしたフォルダ {a.Errors:N0}  {r.Summary.Elapsed.TotalSeconds:0.0} 秒"
                             : $"{r.RelPath}: {r.Error}");
                     summaries.Add($"{result.Volume.DisplayName}  " + string.Join("   ", lines));
-                    if (result.Warning != null) MessageBox.Show(result.Warning, "HddLib", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    if (result.Warning != null) DarkMessageBox.Show(result.Warning, "HddLib", MessageBoxButton.OK, MessageBoxImage.Warning);
                     _unregistered = _unregistered.Where(u => !u.RootPath.Equals(result.Volume.LastMount, StringComparison.OrdinalIgnoreCase)).ToList();
                     if (result.Cancelled) { summaries.Add("キャンセルしました（そのボリュームの DB は変えていません）"); break; }
 
@@ -494,7 +494,7 @@ public partial class MainViewModel : ObservableObject
         var targets = _volumes.All().Where(VolumeRepository.IsOnline).ToList();
         if (targets.Count == 0) return Task.CompletedTask;
         var names = string.Join("\n", targets.Select(v => $"・{v.DisplayName}（{v.LastMount}）"));
-        if (MessageBox.Show($"つながっている {targets.Count} 台のボリュームを順にスキャンします。\n\n{names}", "一括スキャン",
+        if (DarkMessageBox.Show($"つながっている {targets.Count} 台のボリュームを順にスキャンします。\n\n{names}", "一括スキャン",
                 MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK)
             return Task.CompletedTask;
         return ScanPaths(targets.Select(v => v.LastMount!).ToList());
@@ -531,7 +531,7 @@ public partial class MainViewModel : ObservableObject
             var plan = ex.Plan(path);
             if (plan.Count == 0)
             {
-                MessageBox.Show("このカタログにはボリュームがありません。", "取り込み");
+                DarkMessageBox.Show("このカタログにはボリュームがありません。", "取り込み");
                 return;
             }
             var text = string.Join("\n", plan.Select(p =>
@@ -541,7 +541,7 @@ public partial class MainViewModel : ObservableObject
             var buttons = hasOlder ? MessageBoxButton.YesNoCancel : MessageBoxButton.OKCancel;
             var msg = $"{Path.GetFileName(path)} を取り込みます。\n\n{text}" +
                       (hasOlder ? "\n\n［はい］新しいものだけ取り込む　［いいえ］古いものも含めてすべて置き換える" : "");
-            var answer = MessageBox.Show(msg, "取り込み", buttons, MessageBoxImage.Question);
+            var answer = DarkMessageBox.Show(msg, "取り込み", buttons, MessageBoxImage.Question);
             if (answer is MessageBoxResult.Cancel or MessageBoxResult.None) return;
             bool force = answer == MessageBoxResult.No;
             if (!any && !force) return;
@@ -552,7 +552,7 @@ public partial class MainViewModel : ObservableObject
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or InvalidOperationException)
         {
-            MessageBox.Show("取り込めませんでした。\n" + ex.Message, "取り込み", MessageBoxButton.OK, MessageBoxImage.Warning);
+            DarkMessageBox.Show("取り込めませんでした。\n" + ex.Message, "取り込み", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
@@ -632,7 +632,7 @@ public partial class MainViewModel : ObservableObject
     private void ExcludeFolder()
     {
         if (SelectedNode is not FolderNode f) return;
-        var ok = MessageBox.Show(
+        var ok = DarkMessageBox.Show(
             $"「{f.VolumeNode.Name}」の \\{f.Dir.RelPath} を除外します。\n\n" +
             $"・このボリュームの除外ルールに加え、今後のスキャンで調べなくなります\n" +
             $"・カタログからこのフォルダの記録（{f.Dir.FileCount:N0} 件）を今すぐ消します（ファイル自体には触りません）",
@@ -738,7 +738,7 @@ public partial class MainViewModel : ObservableObject
         f ??= SelectedItem;
         if (f == null) return;
         if (File.Exists(f.FullPath)) Process.Start("explorer.exe", $"/select,\"{f.FullPath}\"");
-        else MessageBox.Show($"今は見つかりません（ドライブが未接続か、移動・削除された可能性があります）。\n{f.FullPath}", "HddLib");
+        else DarkMessageBox.Show($"今は見つかりません（ドライブが未接続か、移動・削除された可能性があります）。\n{f.FullPath}", "HddLib");
     }
 
     /// <summary>ファイルを関連付けられたアプリで開く（ドライブがつながっているときだけ）。</summary>
@@ -749,7 +749,7 @@ public partial class MainViewModel : ObservableObject
         if (f == null) return;
         if (!File.Exists(f.FullPath))
         {
-            MessageBox.Show($"今は開けません（ドライブが未接続か、移動・削除された可能性があります）。\n{f.FullPath}", "HddLib");
+            DarkMessageBox.Show($"今は開けません（ドライブが未接続か、移動・削除された可能性があります）。\n{f.FullPath}", "HddLib");
             return;
         }
         try
@@ -759,7 +759,7 @@ public partial class MainViewModel : ObservableObject
         catch (System.ComponentModel.Win32Exception ex)
         {
             // 関連付けが無い拡張子など
-            MessageBox.Show($"開けませんでした: {ex.Message}\n{f.FullPath}", "HddLib");
+            DarkMessageBox.Show($"開けませんでした: {ex.Message}\n{f.FullPath}", "HddLib");
         }
     }
 
