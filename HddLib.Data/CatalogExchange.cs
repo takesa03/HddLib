@@ -91,16 +91,30 @@ public sealed class CatalogExchange
         }
     }
 
+    /// <summary>
+    /// src.volumes sv に当たる、今のカタログのボリュームの id。
+    /// UID が同じもの。無ければ、容量だけが変わった同じボリューム（シリアル番号・ファイルシステム・型番・PC が同じもの。候補が1つに決まるときだけ）。
+    /// </summary>
+    private const string ExistingId = """
+        COALESCE((SELECT u.id FROM main.volumes u WHERE u.uid = sv.uid),
+          (SELECT CASE WHEN COUNT(*) = 1 THEN MIN(c.id) END
+           FROM main.volumes c LEFT JOIN main.hosts ch ON ch.id = c.host_id
+           WHERE sv.id_method = 'fingerprint' AND c.id_method = 'fingerprint' AND sv.serial <> 0
+             AND c.serial = sv.serial AND c.fs_type IS sv.fs_type AND c.disk_model IS sv.disk_model
+             AND ch.name IS (SELECT h.name FROM src.hosts h WHERE h.id = sv.host_id)
+             AND NOT EXISTS (SELECT 1 FROM src.volumes o WHERE o.id <> sv.id AND o.id_method = 'fingerprint' AND o.serial = sv.serial)))
+        """;
+
     private List<ImportPlanItem> PlanAttached()
     {
-        using var cmd = _db.Command("""
+        using var cmd = _db.Command($"""
             SELECT sv.id, sv.uid, sv.display_name, sh.name,
                    (SELECT file_count FROM src.dirs WHERE volume_id = sv.id AND rel_path = ''),
                    (SELECT total_size FROM src.dirs WHERE volume_id = sv.id AND rel_path = ''),
                    sv.last_scanned_at, v.last_scanned_at, v.id
             FROM src.volumes sv
             LEFT JOIN src.hosts sh ON sh.id = sv.host_id
-            LEFT JOIN main.volumes v ON v.uid = sv.uid
+            LEFT JOIN main.volumes v ON v.id = {ExistingId}
             ORDER BY sh.name, sv.display_name
             """);
         using var r = cmd.ExecuteReader();
@@ -148,7 +162,7 @@ public sealed class CatalogExchange
         }
 
         // ボリューム（既存なら中身を消して情報を更新、無ければ追加）
-        var existing = (long?)Scalar("SELECT id FROM volumes WHERE uid = $u", ("$u", item.Uid));
+        var existing = (long?)Scalar($"SELECT {ExistingId} FROM src.volumes sv WHERE sv.id = $src", src);
         long vid;
         Exec("DROP TABLE IF EXISTS temp.old_hashes");
         Exec("CREATE TEMP TABLE old_hashes (rel TEXT, name TEXT, size INTEGER, mtime INTEGER, quick_hash BLOB, full_hash BLOB, hashed_at TEXT)");
@@ -165,9 +179,9 @@ public sealed class CatalogExchange
             Exec("DELETE FROM ext_stats WHERE volume_id = $v", ("$v", vid));
             Exec("DELETE FROM scan_errors WHERE volume_id = $v", ("$v", vid));
             Exec("""
-                UPDATE volumes SET (id_method, label, fs_type, serial, total_bytes, free_bytes, media_kind, disk_model,
+                UPDATE volumes SET (uid, id_method, label, fs_type, serial, total_bytes, free_bytes, media_kind, disk_model,
                                     last_mount, last_scanned_at, disabled_presets, extra_rules) =
-                       (SELECT id_method, label, fs_type, serial, total_bytes, free_bytes, media_kind, disk_model,
+                       (SELECT uid, id_method, label, fs_type, serial, total_bytes, free_bytes, media_kind, disk_model,
                                last_mount, last_scanned_at, disabled_presets, extra_rules FROM src.volumes WHERE id = $src),
                        host_id = $host, last_scan_source = 'import',
                        location_note = COALESCE(location_note, (SELECT location_note FROM src.volumes WHERE id = $src))

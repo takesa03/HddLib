@@ -59,7 +59,7 @@ public sealed class VolumeRepository
         }
         else
         {
-            found = FindByUid(probe.FallbackUid);
+            found = FindByFallback(probe, out _);
             if (found != null && writeIdFile)
             {
                 // 以前は書けなかった場所に書けるようになったら ID ファイル方式へ移す
@@ -133,6 +133,111 @@ public sealed class VolumeRepository
         => p.Kind != MediaKind.Network && v.Serial != null && p.Serial != null &&
            (v.Serial != p.Serial || (v.TotalBytes != null && p.TotalBytes != null && v.TotalBytes != p.TotalBytes));
 
+    /// <summary>
+    /// ID ファイルの無いボリュームの登録を探す。
+    /// 指紋には容量が入っているが、Windows の更新（回復パーティションの作り直し）などで容量は変わり得る。
+    /// そのため、完全に一致するものが無くても、シリアル番号・ファイルシステム・ディスクの型番・PC が同じなら同じボリュームとみなし、登録を今の容量に直す。
+    /// 以前の版で容量違いの二重登録ができていれば、1つにまとめる。
+    /// </summary>
+    /// <param name="fixedUp">登録を直した・まとめたなら true</param>
+    private VolumeRecord? FindByFallback(VolumeProbe probe, out bool fixedUp)
+    {
+        fixedUp = false;
+        var exact = FindByUid(probe.FallbackUid);
+        if (probe.Kind == MediaKind.Network || probe.Serial is null or 0) return exact;
+
+        var same = Query("WHERE v.id_method = 'fingerprint' AND v.serial = $p", (long)probe.Serial.Value)
+            .Where(v => v.Id == exact?.Id || IsResized(v, probe))
+            .OrderBy(v => v.Id).ToList();
+        if (same.Count == 0) return exact;
+
+        var found = exact ?? (same.Count == 1 ? same[0] : null);
+        if (same.Count == 2 && MergeResized(same[0], same[1]))
+        {
+            found = Get(same[0].Id)!;
+            fixedUp = true;
+        }
+        if (found == null || (found.Uid == probe.FallbackUid && !fixedUp)) return found;
+
+        // 表示名が付けたときのまま（末尾が前の容量）なら、容量の部分だけ直す
+        var name = found.DisplayName;
+        foreach (var old in same)
+            if (old.TotalBytes is long o && probe.TotalBytes is long t && name.EndsWith(" " + FormatSize(o), StringComparison.Ordinal))
+            {
+                name = name[..^FormatSize(o).Length] + FormatSize(t);
+                break;
+            }
+        _db.Exec("UPDATE volumes SET uid = $uid, total_bytes = $total, free_bytes = $free, display_name = $name WHERE id = $id",
+            ("$uid", probe.FallbackUid), ("$total", probe.TotalBytes), ("$free", probe.FreeBytes), ("$name", name), ("$id", found.Id));
+        fixedUp = true;
+        return Get(found.Id);
+    }
+
+    /// <summary>容量だけが変わった同じボリュームか。丸ごとコピーした別のドライブ（両方つながっている・型番や PC が違う）は除く。</summary>
+    private static bool IsResized(VolumeRecord v, VolumeProbe p)
+        => string.Equals(v.FileSystem, p.FileSystem, StringComparison.OrdinalIgnoreCase)
+           && v.DiskModel == p.DiskModel
+           && string.Equals(v.HostName, p.HostName, StringComparison.OrdinalIgnoreCase)
+           && (string.Equals(v.LastMount, p.RootPath, StringComparison.OrdinalIgnoreCase) || !IsOnline(v));
+
+    /// <summary>
+    /// 二重登録された同じボリュームを、先に登録したほう（名前・保管場所・除外の設定）に、後から調べたほうの中身を移してまとめる。
+    /// 変わっていないファイルのハッシュと、初回確認日は引き継ぐ。
+    /// スキャン対象が違うなど、移すと記録が失われる場合は何もしない（false）。
+    /// </summary>
+    private bool MergeResized(VolumeRecord keep, VolumeRecord newer)
+    {
+        var a = Roots(keep.Id);
+        var b = Roots(newer.Id);
+        bool covered = a.Count == b.Count && a.All(x => b.Any(y =>
+            string.Equals(x.RelPath, y.RelPath, StringComparison.OrdinalIgnoreCase) && y.LastScannedAt != null &&
+            (x.LastScannedAt == null || string.CompareOrdinal(y.LastScannedAt, x.LastScannedAt) >= 0)));
+        if (!covered) return false;
+
+        using var tx = _db.Connection.BeginTransaction();
+        void Exec(string sql)
+        {
+            using var c = _db.Command(sql, ("$keep", keep.Id), ("$new", newer.Id));
+            c.Transaction = tx;
+            c.ExecuteNonQuery();
+        }
+        Exec("DROP TABLE IF EXISTS temp.merge_old");
+        Exec("""
+            CREATE TEMP TABLE merge_old AS
+            SELECT n.id AS id, o.first_seen_at,
+                   CASE WHEN o.size = n.size AND abs(o.mtime - n.mtime) <= TOL THEN o.quick_hash END AS quick_hash,
+                   CASE WHEN o.size = n.size AND abs(o.mtime - n.mtime) <= TOL THEN o.full_hash END AS full_hash,
+                   o.hashed_at
+            FROM dirs od JOIN files o ON o.dir_id = od.id
+            JOIN dirs nd ON nd.volume_id = $new AND nd.rel_path = od.rel_path
+            JOIN files n ON n.dir_id = nd.id AND n.name = o.name
+            WHERE od.volume_id = $keep AND $new = $new
+            """.Replace("TOL", ScanWriter.MtimeTolerance.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        Exec("""
+            UPDATE files SET first_seen_at = min(files.first_seen_at, m.first_seen_at),
+                   hashed_at = CASE WHEN (files.quick_hash IS NULL AND m.quick_hash IS NOT NULL) OR (files.full_hash IS NULL AND m.full_hash IS NOT NULL)
+                                    THEN m.hashed_at ELSE files.hashed_at END,
+                   quick_hash = COALESCE(files.quick_hash, m.quick_hash), full_hash = COALESCE(files.full_hash, m.full_hash)
+            FROM temp.merge_old m WHERE m.id = files.id AND $keep = $keep AND $new = $new
+            """);
+        Exec("DROP TABLE temp.merge_old");
+        foreach (var t in new[] { "dirs", "scan_roots", "ext_stats", "scan_errors" })
+        {
+            Exec($"DELETE FROM {t} WHERE volume_id = $keep");
+            Exec($"UPDATE {t} SET volume_id = $keep WHERE volume_id = $new");
+        }
+        Exec("""
+            UPDATE volumes SET (last_scanned_at, last_scan_source) = (SELECT last_scanned_at, last_scan_source FROM volumes WHERE id = $new),
+                   location_note = COALESCE(location_note, (SELECT location_note FROM volumes WHERE id = $new)),
+                   disabled_presets = COALESCE(disabled_presets, (SELECT disabled_presets FROM volumes WHERE id = $new)),
+                   extra_rules = COALESCE(extra_rules, (SELECT extra_rules FROM volumes WHERE id = $new))
+            WHERE id = $keep
+            """);
+        Exec("DELETE FROM volumes WHERE id = $new");
+        tx.Commit();
+        return true;
+    }
+
     private static string DefaultDisplayName(VolumeProbe p)
     {
         if (p.Kind == MediaKind.Network) return p.RootPath.TrimEnd('\\').Split('\\')[^1];   // 共有名（ツリーではホストの下に並ぶ）
@@ -179,7 +284,9 @@ public sealed class VolumeRepository
             try { probe = VolumeIdentifier.Probe(root); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { continue; }
 
-            var vol = FindByUid(probe.IdFileUid ?? probe.FallbackUid);
+            bool fixedUp = false;
+            var vol = probe.IdFileUid != null ? FindByUid(probe.IdFileUid) : FindByFallback(probe, out fixedUp);
+            if (fixedUp) changed++;
             if (vol == null)
             {
                 unregistered.Add(probe);
@@ -188,7 +295,7 @@ public sealed class VolumeRepository
             if (string.Equals(vol.LastMount, probe.RootPath, StringComparison.OrdinalIgnoreCase)) continue;
             _db.Exec("UPDATE volumes SET last_mount = $m, free_bytes = $f WHERE id = $id",
                 ("$m", probe.RootPath), ("$f", probe.FreeBytes), ("$id", vol.Id));
-            changed++;
+            if (!fixedUp) changed++;
         }
         return new MountRefresh(changed, unregistered);
     }
